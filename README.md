@@ -4,6 +4,10 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)
 
+[![organoid-reservoir demo](media/demo.gif)](media/demo.mp4)
+
+[Watch the 23-second demo](media/demo.mp4)
+
 Brainoware-style reservoir computing on a simulated, organoid-like spiking network.
 I wire 400 Izhikevich neurons inside a sphere, stimulate them through a virtual
 electrode array, train only a linear readout, and compare the result against an
