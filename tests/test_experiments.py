@@ -27,10 +27,13 @@ def test_vowels_pipeline_on_fixture():
         FIXTURES / "ae_tiny.train", FIXTURES / "ae_tiny.test", (3, 3), (2, 2)
     )
     rows = experiments.vowels_seed(
-        tiny_cfg(), ds, 0, models=("spiking", "spiking_stdp", "esn", "logreg_mean_std")
+        tiny_cfg(),
+        ds,
+        0,
+        models=("spiking", "spiking_stdp", "esn", "logreg_mean_std", "no_reservoir_pulse"),
     )
     accs = {r["model"]: r["value"] for r in rows if r["metric"] == "accuracy"}
-    assert set(accs) == {"spiking", "spiking_stdp", "esn", "logreg_mean_std"}
+    assert set(accs) == {"spiking", "spiking_stdp", "esn", "logreg_mean_std", "no_reservoir_pulse"}
     assert all(0.0 <= v <= 1.0 for v in accs.values())
     assert any(r["metric"] == "weight_change" and r["value"] > 0 for r in rows)
 

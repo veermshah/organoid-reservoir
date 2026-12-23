@@ -37,6 +37,7 @@ VOWEL_MODELS = (
     "logreg_mean_std",
     "logreg_resampled",
     "no_reservoir",
+    "no_reservoir_pulse",
 )
 TS_MODELS = ("spiking", "spiking_stdp", "spiking_dc", "esn", "lstm", "linear_ar", "no_reservoir")
 TS_TASKS = ("henon", "narma10", "mackey_glass")
@@ -87,6 +88,14 @@ def build_esn(
     if n_neurons is not None:
         ecfg.n_neurons = n_neurons
     return EchoStateNetwork(ecfg, encoder, seed=seed)
+
+
+def pulse_counts(
+    enc: ElectrodeEncoder, inputs: FloatArray, rng: np.random.Generator
+) -> NDArray[np.float32]:
+    """Poisson pulses delivered by each electrode in each frame, (batch, n_frames, electrodes)."""
+    p = enc.intensities(inputs) * (enc.config.max_rate_hz / 1000.0)
+    return rng.binomial(enc.config.frame_steps, p).astype(np.float32)
 
 
 def stdp_weight_change(res: SpikingReservoir) -> float:
@@ -168,6 +177,14 @@ def vowels_seed(
             enc.intensities(Xtr).astype(np.float32), enc.intensities(Xte).astype(np.float32)
         )
         rows.append(_row("vowels", "no_reservoir", seed, 0, "accuracy", acc, t0))
+
+    if "no_reservoir_pulse" in models:
+        # As above, but the readout sees the same kind of noisy pulses the neurons receive.
+        t0 = time.perf_counter()
+        enc = build_encoder(cfg, ds.n_features, frames)
+        rng = np.random.default_rng(seed + NOISE_OFFSET)
+        acc = score_states(pulse_counts(enc, Xtr, rng), pulse_counts(enc, Xte, rng))
+        rows.append(_row("vowels", "no_reservoir_pulse", seed, 0, "accuracy", acc, t0))
 
     if "lstm" in models and cfg.lstm.enabled and torch_available():
         t0 = time.perf_counter()
