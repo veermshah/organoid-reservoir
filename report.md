@@ -1,10 +1,15 @@
 # Report: does a simulated organoid make a good reservoir?
 
-Veer Shah, November 2026
+Veer Shah, November 2026. Controls added and everything rerun in December 2026.
 
 All numbers below come from `make reproduce` (config `configs/default.yaml`, hash
 `7b4f6f318259`, 5 seeds unless stated) and are stored in `results/`. Each CSV row
 carries the config hash and the git commit that produced it.
+
+**In short.** The simulated organoid names the speaker for 96.5% of test voices. Take the
+neurons out and send the same pulses straight to the readout, and it gets 97.6%. The task
+is easy once the input is encoded, so the score is not evidence that the network computes.
+On tasks that need memory, where a reservoir could help, it has almost none.
 
 ## 1. Question
 
@@ -52,6 +57,11 @@ inputs with plasticity on, frozen, and then the readout is trained. The "naive"
 comparison uses the same seed and the same noise stream, so the only difference
 is the weights.
 
+**No-reservoir controls.** The electrode intensities go straight into the same pooling and
+readout, with no neurons in between. On vowels there is a second version that sees Poisson
+pulse counts drawn at the same rates the neurons receive, so it faces the same input noise.
+The gap between a reservoir and these controls is what the reservoir adds.
+
 **Baselines.** Echo state network (400 tanh units, spectral radius 0.9, leak 0.5,
 same pooling and readout), a 64-unit LSTM (PyTorch CPU), logistic regression on
 per-coefficient mean and std, logistic regression on utterances resampled to 8
@@ -74,10 +84,12 @@ Time-series runs use 100 washout, 2000 train and 1000 test steps.
 | Model | Vowels accuracy ↑ | Hénon NRMSE ↓ | NARMA-10 NRMSE ↓ | Mackey-Glass NRMSE ↓ | Memory capacity ↑ |
 |---|---|---|---|---|---|
 | Spiking reservoir, pulse stimulation | 0.965 ± 0.006 | 0.586 ± 0.007 | 0.878 ± 0.020 | 0.371 ± 0.014 | 0.57 ± 0.09 |
-| Spiking reservoir, pulse + STDP | 0.970 ± 0.010 | 0.665 ± 0.016 | 0.865 ± 0.011 | 0.376 ± 0.015 | – |
-| Spiking reservoir, DC stimulation | 0.974 ± 0.013 | 0.299 ± 0.024 | 0.875 ± 0.011 | 0.322 ± 0.013 | – |
+| Spiking reservoir, pulse + STDP | 0.970 ± 0.009 | 0.664 ± 0.018 | 0.865 ± 0.010 | 0.376 ± 0.015 | – |
+| Spiking reservoir, DC stimulation | 0.974 ± 0.013 | 0.299 ± 0.024 | 0.874 ± 0.011 | 0.321 ± 0.013 | – |
+| No reservoir, clean electrode signal | 0.985 ± 0.002 | 0.280 | 0.879 ± 0.013 | 0.419 | – |
+| No reservoir, same noisy pulses | 0.976 ± 0.008 | – | – | – | – |
 | Echo state network | 0.981 ± 0.002 | **0.0037 ± 0.0003** | 0.470 ± 0.030 | **0.0021 ± 0.0002** | **10.1 ± 0.6** |
-| LSTM (64 units) | 0.976 ± 0.005 | 0.019 ± 0.011 | **0.232 ± 0.033** | 0.027 ± 0.009 | – |
+| LSTM (64 units) | 0.977 ± 0.004 | 0.020 ± 0.008 | **0.235 ± 0.032** | 0.027 ± 0.018 | – |
 | LogReg, mean + std features | 0.961 ± 0.002 | – | – | – | – |
 | LogReg, resampled to 8 frames | **0.991 ± 0.001** | – | – | – | – |
 | Linear AR, 10 lags | – | 0.854 | 0.592 ± 0.022 | 0.108 | – |
@@ -88,16 +100,27 @@ Time-series runs use 100 washout, 2000 train and 1000 test steps.
 
 ![Hénon prediction](figures/henon_prediction.png)
 
+The controls change how the first column reads. With the neurons removed, the readout gets
+0.985 ± 0.002 from the clean electrode signal and 0.976 ± 0.008 from the same kind of noisy
+pulses. The pulse reservoir is at 0.965 ± 0.006: below both, and behind the noisy-pulse
+control for 4 of 5 seeds. About half of its distance from the clean signal is
+stimulation noise, and the neurons lose the rest. They add nothing the readout could use.
+
+The time series mostly agree. On Hénon the control (0.28) beats the pulse reservoir
+(0.59) and matches the DC one (0.30); on NARMA-10 they are about level
+(0.88 and 0.88). Mackey-Glass is the exception: the pulse reservoir gets
+0.37 against 0.42, so its short memory is worth something there.
+
 ### 3.2 STDP exposure
 
 ![STDP ablation](figures/stdp_ablation.png)
 
 Paired by seed, unsupervised STDP exposure:
-- Vowels: +0.5 points on average (per-seed changes from −0.5 to +1.4 points; 3 of
+- Vowels: +0.4 points on average (per-seed changes from −0.5 to +1.1 points; 3 of
   5 seeds improved, 1 unchanged, 1 worse). E→E weights moved by 15% (relative
   Frobenius norm).
 - Hénon: worse for all 5 seeds (+0.08 NRMSE).
-- NARMA-10: slightly better for 4 of 5 seeds (−0.012 NRMSE).
+- NARMA-10: slightly better for 4 of 5 seeds (−0.013 NRMSE).
 - Mackey-Glass: mixed, no net effect.
 
 On the time series the network hears one long training sequence with no batch
@@ -163,6 +186,11 @@ constant. At 90% excitatory the network loses inhibitory control, bursts, and
 accuracy falls to 0.87–0.94. The default (0.8, λ = 0.3) is on the plateau.
 
 ## 4. Discussion
+
+**Do the neurons help at all?** On vowels, no. The electrode code already separates the nine
+speakers, and a linear readout can use it directly. A reservoir paper that reports a good
+score on a task like this needs the no-reservoir control next to it, and
+`python -m organoid_reservoir.check` runs that comparison for any reservoir.
 
 **Does the spiking reservoir help compared with an ESN?** Not on these tasks.
 On vowels it gets within 1–2 points of the ESN and the LSTM, but a plain

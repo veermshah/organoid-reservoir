@@ -27,6 +27,8 @@ MODEL_COLORS = {
     "logreg_mean_std": "#008300",
     "logreg_resampled": "#6250d6",
     "linear_ar": "#e34948",
+    "no_reservoir": "#7d7c78",
+    "no_reservoir_pulse": "#a9a8a3",
 }
 MODEL_LABELS = {
     "spiking": "Spiking reservoir (pulse)",
@@ -37,6 +39,8 @@ MODEL_LABELS = {
     "logreg_mean_std": "LogReg, mean+std",
     "logreg_resampled": "LogReg, resampled",
     "linear_ar": "Linear AR (10 lags)",
+    "no_reservoir": "No reservoir (control)",
+    "no_reservoir_pulse": "No reservoir, noisy pulses",
 }
 TASK_LABELS = {"henon": "Hénon map", "narma10": "NARMA-10", "mackey_glass": "Mackey-Glass"}
 

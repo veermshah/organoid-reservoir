@@ -20,6 +20,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from threadpoolctl import threadpool_limits
 
 from . import data, diagnostics, experiments, plotting, viz3d
 from .config import ExperimentConfig, git_commit, load_config
@@ -355,6 +356,9 @@ def main(argv: list[str] | None = None) -> None:
     if t in ("diagnostics", "all"):
         plan.append(("diagnostics", runner.run_diagnostics))
 
+    # The matrices are small: letting BLAS use every core makes the readout fits slower,
+    # and on some Linux machines many times slower.
+    threadpool_limits(1, user_api="blas")
     total = time.perf_counter()
     for name, fn in plan:
         t0 = time.perf_counter()

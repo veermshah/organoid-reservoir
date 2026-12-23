@@ -12,6 +12,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from threadpoolctl import threadpool_limits
 
 from . import data, experiments, plotting
 from .config import ExperimentConfig, get_dotted, git_commit, load_config, set_dotted
@@ -65,6 +66,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     cfg = load_config(args.config, args.set)
     hs = cfg.hyper_sweep
+    threadpool_limits(1, user_api="blas")
     print(
         f"sweep {hs.x_key} x {hs.y_key} on {hs.task}, n_neurons={hs.n_neurons}, "
         f"default {hs.x_key}={get_dotted(cfg, hs.x_key)}, config hash {cfg.hash()}"

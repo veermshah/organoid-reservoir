@@ -4,19 +4,52 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)
 
-Brainoware-style reservoir computing on a simulated, organoid-like spiking network.
-I wire 400 Izhikevich neurons inside a sphere, stimulate them through a virtual
-electrode array, train only a linear readout, and compare the result against an
-echo state network, an LSTM and plain linear models.
+**Is the brain tissue doing the work, or is the test just easy?**
 
-| | | |
-|---|---|---|
-| ![3D reservoir](figures/reservoir_3d.png) | ![activity](figures/reservoir_activity.gif) | ![raster](figures/raster_vowel.png) |
-| ![vowels](figures/vowels_accuracy.png) | ![time series](figures/timeseries_nrmse.png) | ![memory](figures/memory_capacity.png) |
-| ![STDP](figures/stdp_ablation.png) | ![separation](figures/separation.png) | ![sweep](figures/hyper_sweep.png) |
+Lab-grown brain organoids have been used as computers: send a signal in as electrical
+pulses, record the activity, and train a small linear readout on it. This project builds
+a simulated one (400 spiking neurons in a sphere, wired at random) and asks what the
+neurons add.
 
-The full write-up, with every figure and an honest discussion, is in
-**[report.md](report.md)**.
+- With the neurons, it names which of nine people is speaking **96.5%** of the time.
+- With the neurons **removed**, and the same pulses sent straight to the same readout, it
+  gets **97.6%**.
+- On memory, the one thing a reservoir should bring, it holds about **0.6 steps** of past
+  input. A standard echo state network of the same size holds **10**.
+
+**[Try it in your browser](https://organoid-reservoir.vercel.app)**: pick a voice, watch
+the cells react, then run all 370 test voices with and without them.
+
+[![The demo: a translucent sphere of simulated neurons listening to a voice](figures/demo.jpg)](https://organoid-reservoir.vercel.app)
+
+This is a simulation. No living tissue is involved, and it says nothing about how a real
+organoid would score.
+
+## Check your own reservoir
+
+The same test works on anything that turns inputs into states, whether it is tissue
+recordings, optics or code. It compares yours with no reservoir at all and with an echo
+state network:
+
+```bash
+python -m organoid_reservoir.check                    # the simulated organoid
+python -m organoid_reservoir.check my_module:build    # yours
+```
+
+```
+                    vowels accuracy   memory capacity
+simulated organoid  0.966 ± 0.003     0.58 ± 0.09
+no reservoir        0.986 ± 0.000     0.04 ± 0.01
+echo state network  0.980 ± 0.001     9.87 ± 0.56
+
+Vowels: the readout does 2.1 points better without it.
+Memory: 0.6 steps, against 9.9 for the echo state network.
+```
+
+(Three seeds. "No reservoir" here reads the clean electrode signal, before it is turned
+into noisy pulses.) `build(encoder, seed)` returns an object with
+`transform(inputs, lengths)`; see
+[`organoid_reservoir/check.py`](organoid_reservoir/check.py).
 
 ## Background
 
@@ -51,6 +84,8 @@ everything else (encoding, readout, data splits) is held fixed.
   Poisson pulse-train or DC stimulation.
 - **Tasks**: Japanese Vowels speaker recognition (UCI, downloaded on demand), Hénon
   map, NARMA-10, Mackey-Glass and linear memory capacity.
+- **Controls**: the same electrodes, pooling and readout with the neurons left out, fed
+  either the clean signal or the same noisy pulses.
 - **Baselines**: echo state network, LSTM (PyTorch CPU), logistic regression on
   time-averaged and on resampled features, linear autoregression.
 - **Ablations**: STDP exposure vs naive, reservoir size, pulse vs DC stimulation,
@@ -66,18 +101,22 @@ Mean ± std over 5 seeds, 400-neuron reservoirs (full table in [report.md](repor
 
 | Model | Vowels accuracy ↑ | Hénon NRMSE ↓ | NARMA-10 NRMSE ↓ | Mackey-Glass NRMSE ↓ | Memory capacity ↑ |
 |---|---|---|---|---|---|
-| Spiking reservoir (pulse) | 0.965 ± 0.006 | 0.586 ± 0.007 | 0.878 ± 0.020 | 0.371 ± 0.014 | 0.57 ± 0.09 |
-| Spiking + STDP (pulse) | 0.970 ± 0.010 | 0.665 ± 0.016 | 0.865 ± 0.011 | 0.376 ± 0.015 | – |
-| Spiking reservoir (DC) | 0.974 ± 0.013 | 0.299 ± 0.024 | 0.875 ± 0.011 | 0.322 ± 0.013 | – |
-| Echo state network | 0.981 ± 0.002 | **0.0037** | 0.470 ± 0.030 | **0.0021** | **10.1 ± 0.6** |
-| LSTM | 0.976 ± 0.005 | 0.019 ± 0.011 | **0.232 ± 0.033** | 0.027 ± 0.009 | – |
-| LogReg, resampled features | **0.991 ± 0.001** | – | – | – | – |
-| Linear AR (10 lags) | – | 0.854 | 0.592 ± 0.022 | 0.108 | – |
+| Spiking reservoir, pulse stimulation | 0.965 ± 0.006 | 0.586 ± 0.007 | 0.878 ± 0.020 | 0.371 ± 0.014 | 0.57 ± 0.09 |
+| Spiking reservoir, pulse + STDP | 0.970 ± 0.009 | 0.664 ± 0.018 | 0.865 ± 0.010 | 0.376 ± 0.015 | – |
+| Spiking reservoir, DC stimulation | 0.974 ± 0.013 | 0.299 ± 0.024 | 0.874 ± 0.011 | 0.321 ± 0.013 | – |
+| No reservoir, clean electrode signal | 0.985 ± 0.002 | 0.280 | 0.879 ± 0.013 | 0.419 | – |
+| No reservoir, same noisy pulses | 0.976 ± 0.008 | – | – | – | – |
+| Echo state network | 0.981 ± 0.002 | **0.0037 ± 0.0003** | 0.470 ± 0.030 | **0.0021 ± 0.0002** | **10.1 ± 0.6** |
+| LSTM (64 units) | 0.977 ± 0.004 | 0.020 ± 0.008 | **0.235 ± 0.032** | 0.027 ± 0.018 | – |
+| LogReg, mean + std features | 0.961 ± 0.002 | – | – | – | – |
+| LogReg, resampled to 8 frames | **0.991 ± 0.001** | – | – | – | – |
+| Linear AR, 10 lags | – | 0.854 | 0.592 ± 0.022 | 0.108 | – |
 
-Short version: the simulated organoid works as a reservoir and gets within 1–2
-points of the ESN on vowels, but it has almost no fading memory (memory capacity
-≈ 0.6 vs 10 for the ESN), so it does badly on time series that need history. STDP
-exposure moves vowels accuracy by about +0.5 points (inside seed noise), helps
+Short version: the simulated organoid names speakers well, but so does the same readout
+with no neurons in front of it, so the score says little about the neurons. The network
+has almost no fading memory (memory capacity ≈ 0.6 vs 10 for the ESN), so it does badly
+on time series that need history. STDP
+exposure moves vowels accuracy by about +0.4 points (inside seed noise), helps
 NARMA-10 slightly and hurts Hénon. The diagnostics point to noise-dominated states
 and short reverberation as the cause.
 
@@ -88,6 +127,8 @@ Needs Python 3.11+ (I use 3.12).
 ```bash
 make install            # venv + pip install -e ".[dev,lstm]"
 make test               # pytest, no network needed
+make check              # does the reservoir beat having no reservoir?
+make serve              # the browser demo at http://localhost:4240
 make reproduce          # every number and figure in report.md (~13 min on a laptop CPU)
 ```
 
@@ -103,8 +144,9 @@ python -m organoid_reservoir.sweep --config configs/sweep.yaml           # heatm
 
 Results go to `results/` (CSV, stamped with config hash and git commit) and
 figures to `figures/`. The Japanese Vowels files are fetched from the UCI archive
-into `data/raw/` on first use and checked against SHA-256 hashes. They are not
-committed.
+into `data/raw/` on first use, or from the copy in the sktime repository if UCI is
+unreachable, and checked against SHA-256 hashes. `make site` re-exports the network the
+demo runs; a test checks that the browser engine matches the Python one.
 
 `notebooks/tour.ipynb` walks through building a reservoir, stimulating it, looking
 at the spikes and training a readout. `make notebook` re-executes it.
@@ -126,13 +168,15 @@ organoid_reservoir/
   plotting.py      figures
   viz3d.py         3D figure and activity GIF
   run.py           main CLI
+  check.py         test any reservoir against no reservoir and an ESN
   sweep.py         hyperparameter grid CLI
 configs/           default.yaml (report), quick.yaml (smoke test), sweep.yaml
 tests/             pytest suite with a tiny bundled vowels fixture
 results/           committed CSV summaries from the default run
 figures/           committed figures
 notebooks/         executed tour notebook
-scripts/           notebook builder
+site/              browser demo (plain JavaScript and WebGL, no build step)
+scripts/           notebook builder, demo exporter
 ```
 
 ## Limitations
@@ -168,4 +212,6 @@ If this is useful to you, see [CITATION.cff](CITATION.cff). The work it builds o
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+Code is MIT, see [LICENSE](LICENSE). `site/data/` contains the Japanese Vowels test
+utterances (Kudo, Toyama & Shimbo, [UCI](https://archive.ics.uci.edu/dataset/128/japanese+vowels),
+CC BY 4.0). Fonts in `site/fonts/` are under the SIL Open Font License.
