@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Organoid Reservoir: is the brain tissue doing the work?</title>
+<meta name="description" content="Play a voice into 400 simulated brain cells and watch them name the speaker. Then take the cells away and see what changes.">
+<meta property="og:title" content="Organoid Reservoir">
+<meta property="og:description" content="400 simulated brain cells can name a speaker 97% of the time. Take the cells away and the score holds.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#e6f2f1">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/gloock.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero" id="hero">
+  <canvas id="jelly" aria-hidden="true"></canvas>
+  <div class="hero-copy">
+    <p class="name">Organoid Reservoir</p>
+    <h1>Can a blob of brain cells tell who’s talking?</h1>
+    <p class="lede">These 400 cells are simulated, wired at random and never trained. Send a voice in as electrical pulses, and a simple scorer reads the flicker and names the speaker.</p>
+  </div>
+  <section class="player" aria-label="Pick a voice">
+    <p class="hint" id="hint">Pick one of nine speakers. The jars fill with the network’s guess.</p>
+    <div class="jars" id="jars"></div>
+    <p class="verdict" id="verdict" aria-live="polite">Loading the network…</p>
+    <div class="player-actions">
+      <button class="quiet" id="hear" disabled>Hear this voice</button>
+      <span id="clock"></span>
+    </div>
+  </section>
+</header>
+
+<main>
+  <section class="control" id="control">
+    <div class="prose">
+      <h2>Now take the cells away</h2>
+      <p>Lab-grown brain tissue has been used as a computer in just this way, and real voices were part of the test. When a setup like that scores well, are the cells doing the work?</p>
+      <p>Check it here. Every voice below goes to two scorers at once. One reads the cells. The other reads the electrode pulses directly, with no cells in between.</p>
+      <button class="primary" id="run-all" disabled>Test all 370 voices</button>
+    </div>
+    <div class="pair">
+      <figure>
+        <figcaption>Through the cells</figcaption>
+        <p class="score"><span id="score-net">–</span></p>
+        <div class="dots" id="dots-net" role="img" aria-label="Not run yet"></div>
+      </figure>
+      <figure>
+        <figcaption>No cells at all</figcaption>
+        <p class="score"><span id="score-direct">–</span></p>
+        <div class="dots" id="dots-direct" role="img" aria-label="Not run yet"></div>
+      </figure>
+    </div>
+    <p class="key"><span><i class="dot ok"></i>right speaker</span><span><i class="dot miss"></i>wrong speaker</span></p>
+    <p class="finding" id="finding" aria-live="polite">The simulation runs in your browser, so the score moves by a voice or two each time.</p>
+  </section>
+
+  <section class="memory" id="memory">
+    <div class="prose">
+      <h2>Memory is where cells could earn their keep, and these forget</h2>
+      <p>A network like this is useful if past inputs keep echoing inside it. Drag the slider to ask each network what its input was a few steps ago. The grey line is the true answer.</p>
+      <label class="slider" for="delay"><span id="delay-label">1 step ago</span>
+        <input type="range" id="delay" min="0" max="12" value="1" step="1"></label>
+    </div>
+    <div class="traces">
+      <figure><figcaption><i class="swatch cells"></i>Simulated organoid <b id="r2-spiking"></b></figcaption><svg id="trace-spiking" role="img"></svg></figure>
+      <figure><figcaption><i class="swatch esn"></i>Echo state network, a standard software reservoir <b id="r2-esn"></b></figcaption><svg id="trace-esn" role="img"></svg></figure>
+    </div>
+  </section>
+
+  <section class="scores" id="scores">
+    <div class="prose">
+      <h2>The full scoreboard</h2>
+      <p>Averages over five random networks, from the Python study in the repo. The simulated organoid wins nothing here.</p>
+    </div>
+    <div class="scores-grid">
+      <figure>
+        <figcaption>Naming the speaker, share of 370 voices correct</figcaption>
+        <div id="vowel-chart"></div>
+      </figure>
+      <div>
+        <p class="table-title" id="err-title">Predicting the next value of a signal, error</p>
+        <div class="table-wrap"><table aria-labelledby="err-title"><thead><tr><th scope="col">Model</th><th scope="col">Hénon</th><th scope="col">NARMA-10</th><th scope="col">Mackey-Glass</th></tr></thead><tbody id="err-table"></tbody></table></div>
+        <p class="note">Best score in bold. 0 is perfect. 1 is no better than always guessing the average. Hénon and Mackey-Glass are chaotic signals; NARMA-10 needs ten steps of history.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="use" id="use">
+    <div class="prose">
+      <h2>Run the same check on your own reservoir</h2>
+      <p>Building a reservoir out of tissue, light, water or code? Give the checker anything that turns inputs into states. It scores yours against no reservoir at all and against an echo state network, then measures its memory.</p>
+    </div>
+<pre tabindex="0"><code>pip install git+https://github.com/veermshah/organoid-reservoir
+python -m organoid_reservoir.check my_module:build</code></pre>
+    <p class="links"><a class="primary" href="https://github.com/veermshah/organoid-reservoir">Get the code</a> <a href="https://github.com/veermshah/organoid-reservoir/blob/main/report.md">Read the full report</a></p>
+  </section>
+</main>
+
+<footer>
+  <p><strong>This is a simulation.</strong> No living tissue was used. It models 400 Izhikevich neurons in a sphere and leaves out most of real biology, so it can’t tell you what a real organoid would do. It was inspired by <a href="https://doi.org/10.1038/s41928-023-01069-w">Cai et al. 2023</a>, who used real tissue, different recordings and a different protocol; these scores are not a test of theirs.</p>
+  <p>Voices: <a href="https://archive.ics.uci.edu/dataset/128/japanese+vowels">Japanese Vowels</a>, nine men saying “ae” (Kudo, Toyama and Shimbo, CC BY 4.0). The dataset keeps 12 numbers per slice of sound rather than audio, so “Hear this voice” rebuilds the sound from those numbers, slowed down and with one pitch for everyone.</p>
+  <p>Made by <a href="https://www.veermshah.com">Veer Shah</a>.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
