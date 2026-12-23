@@ -28,6 +28,20 @@ SHA256 = {
     "ae.train": "a5976f6ae14ffed6ae996b528ad5c0c1e1a7984585feb43ebcbd1b8a09d38ab2",
     "ae.test": "c4c61d2fcd3fa6054978bb4e7a3ff38e96d7af41912101b75fde875a5b2432a6",
 }
+# The same recordings as redistributed by the sktime project, used when UCI is unreachable.
+MIRROR_BASE = (
+    "https://raw.githubusercontent.com/sktime/sktime/main/sktime/datasets/data/JapaneseVowels/"
+)
+MIRROR_FILES = {"ae.train": "JapaneseVowels_TRAIN.ts", "ae.test": "JapaneseVowels_TEST.ts"}
+MIRROR_SHA256 = {
+    "ae.train": "68a430eabd919cc77f40b1f5f3bc0dcafacc1486bca9260785aeb7d262cc78cd",
+    "ae.test": "b3d41d6a0ca3bcad3afb9ca7d4365382aa51341e2e58bae2a574babdda5b9462",
+}
+# Hashes after conversion to the UCI layout. The test file comes out byte-identical to UCI's.
+CONVERTED_SHA256 = {
+    "ae.train": "2c38a71b94fb2c70285510160b68b42eb1d5096e05a4370629205610d2cf8e95",
+    "ae.test": "c4c61d2fcd3fa6054978bb4e7a3ff38e96d7af41912101b75fde875a5b2432a6",
+}
 # Number of utterances per speaker, in file order (from size_ae.train / size_ae.test).
 TRAIN_SIZES = (30, 30, 30, 30, 30, 30, 30, 30, 30)
 TEST_SIZES = (31, 35, 88, 44, 29, 24, 40, 50, 29)
@@ -78,31 +92,74 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def ts_to_blocks(text: str) -> str:
+    """Convert the sktime ``.ts`` format (one utterance per line, ``coeff:coeff:...:label``)
+    to the UCI ``ae.*`` block format."""
+    blocks = []
+    for line in text.splitlines():
+        if not line.strip() or line[0] in "#@":
+            continue
+        coeffs = [[float(v) for v in dim.split(",")] for dim in line.split(":")[:-1]]
+        rows = zip(*coeffs, strict=True)
+        blocks.append("".join(" ".join(f"{v:f}" for v in row) + " \n" for row in rows) + "\n")
+    return "".join(blocks)
+
+
+def _fetch(url: str, timeout: float) -> bytes:
+    with urllib.request.urlopen(url, timeout=timeout) as resp:
+        return bytes(resp.read())
+
+
+def _check(name: str, blob: bytes, expected: str) -> bytes:
+    digest = hashlib.sha256(blob).hexdigest()
+    if digest != expected:
+        raise RuntimeError(f"checksum mismatch for {name}: {digest}")
+    return blob
+
+
+def _from_uci_files(timeout: float) -> dict[str, bytes]:
+    return {n: _check(n, _fetch(UCI_BASE + n, timeout), SHA256[n]) for n in VOWEL_FILES}
+
+
+def _from_uci_zip(timeout: float) -> dict[str, bytes]:
+    archive = zipfile.ZipFile(BytesIO(_fetch(UCI_ZIP, timeout)))
+    out = {}
+    for n in VOWEL_FILES:
+        member = next(m for m in archive.namelist() if m.endswith(n))
+        out[n] = _check(n, archive.read(member), SHA256[n])
+    return out
+
+
+def _from_mirror(timeout: float) -> dict[str, bytes]:
+    out = {}
+    for n in VOWEL_FILES:
+        blob = _check(n, _fetch(MIRROR_BASE + MIRROR_FILES[n], timeout), MIRROR_SHA256[n])
+        out[n] = ts_to_blocks(blob.decode()).encode()
+    return out
+
+
 def download_japanese_vowels(data_dir: str | Path = "data/raw", timeout: float = 30.0) -> Path:
     """Download ``ae.train`` and ``ae.test`` into ``data_dir/japanese_vowels``.
 
-    Tries the classic UCI directory first and falls back to the zip archive on
-    the new UCI site. Files are checked against known SHA-256 hashes.
+    Tries the classic UCI directory, then the zip archive on the new UCI site, then
+    the copy bundled with sktime. Every source is checked against known SHA-256 hashes.
     """
     target = Path(data_dir) / "japanese_vowels"
-    target.mkdir(parents=True, exist_ok=True)
-    if all((target / f).exists() and _sha256(target / f) == SHA256[f] for f in VOWEL_FILES):
+    known = {n: {SHA256[n], CONVERTED_SHA256[n]} for n in VOWEL_FILES}
+    if all((target / n).exists() and _sha256(target / n) in known[n] for n in VOWEL_FILES):
         return target
-    try:
-        for name in VOWEL_FILES:
-            with urllib.request.urlopen(UCI_BASE + name, timeout=timeout) as resp:
-                (target / name).write_bytes(resp.read())
-    except OSError:
-        with urllib.request.urlopen(UCI_ZIP, timeout=timeout) as resp:
-            archive = zipfile.ZipFile(BytesIO(resp.read()))
-        for name in VOWEL_FILES:
-            member = next(m for m in archive.namelist() if m.endswith(name))
-            (target / name).write_bytes(archive.read(member))
-    for name in VOWEL_FILES:
-        digest = _sha256(target / name)
-        if digest != SHA256[name]:
-            raise RuntimeError(f"checksum mismatch for {name}: {digest}")
-    return target
+    errors = []
+    for source in (_from_uci_files, _from_uci_zip, _from_mirror):
+        try:
+            files = source(timeout)
+        except (OSError, RuntimeError, StopIteration, zipfile.BadZipFile) as exc:
+            errors.append(f"{source.__name__.removeprefix('_from_')}: {exc}")
+            continue
+        target.mkdir(parents=True, exist_ok=True)
+        for name, blob in files.items():
+            (target / name).write_bytes(blob)
+        return target
+    raise RuntimeError("could not download Japanese Vowels from any source; " + "; ".join(errors))
 
 
 def load_japanese_vowels(

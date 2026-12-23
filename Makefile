@@ -3,7 +3,7 @@ PY ?= .venv/bin/python
 .PHONY: install test lint reproduce quick sweep notebook clean
 
 install:
-	/opt/homebrew/bin/python3.12 -m venv .venv || python3 -m venv .venv
+	python3.12 -m venv .venv || python3 -m venv .venv
 	$(PY) -m pip install --upgrade pip
 	$(PY) -m pip install -e ".[dev,lstm]"
 

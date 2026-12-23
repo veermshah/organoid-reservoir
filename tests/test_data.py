@@ -63,3 +63,27 @@ def test_mackey_glass_is_chaotic_but_bounded():
 def test_memory_capacity_input():
     u = data.memory_capacity_input(100, seed=3)
     assert u.shape == (100,) and np.abs(u).max() <= 1
+
+
+def test_ts_mirror_format_matches_uci_blocks():
+    text = "#comment\n@data\n1.5,2.5,3.5:-8.3E-4,0,1:1\n4,5:6,7:2\n"
+    blocks = data.parse_vowel_blocks(data.ts_to_blocks(text))
+    assert [b.shape for b in blocks] == [(3, 2), (2, 2)]
+    np.testing.assert_allclose(blocks[0], [[1.5, -0.00083], [2.5, 0.0], [3.5, 1.0]])
+
+
+def test_download_falls_back_to_next_source(tmp_path, monkeypatch):
+    def down(timeout):
+        raise OSError("host unreachable")
+
+    monkeypatch.setattr(data, "_from_uci_files", down)
+    monkeypatch.setattr(data, "_from_uci_zip", down)
+    monkeypatch.setattr(data, "_from_mirror", lambda t: {n: b"1 2\n" for n in data.VOWEL_FILES})
+    folder = data.download_japanese_vowels(tmp_path)
+    assert (folder / "ae.train").read_bytes() == b"1 2\n"
+
+    monkeypatch.setattr(data, "_from_mirror", down)
+    import pytest
+
+    with pytest.raises(RuntimeError, match="any source"):
+        data.download_japanese_vowels(tmp_path / "other")

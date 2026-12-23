@@ -36,8 +36,9 @@ VOWEL_MODELS = (
     "lstm",
     "logreg_mean_std",
     "logreg_resampled",
+    "no_reservoir",
 )
-TS_MODELS = ("spiking", "spiking_stdp", "spiking_dc", "esn", "lstm", "linear_ar")
+TS_MODELS = ("spiking", "spiking_stdp", "spiking_dc", "esn", "lstm", "linear_ar", "no_reservoir")
 TS_TASKS = ("henon", "narma10", "mackey_glass")
 NOISE_OFFSET = 10_000
 
@@ -158,6 +159,15 @@ def vowels_seed(
         esn = build_esn(cfg, enc, seed, n_neurons)
         acc = score_states(esn.transform(Xtr, ltr), esn.transform(Xte, lte))
         rows.append(_row("vowels", "esn", seed, n_esn, "accuracy", acc, t0))
+
+    if "no_reservoir" in models:
+        # Same electrodes, pooling and readout as the spiking model, with the neurons left out.
+        t0 = time.perf_counter()
+        enc = build_encoder(cfg, ds.n_features, frames)
+        acc = score_states(
+            enc.intensities(Xtr).astype(np.float32), enc.intensities(Xte).astype(np.float32)
+        )
+        rows.append(_row("vowels", "no_reservoir", seed, 0, "accuracy", acc, t0))
 
     if "lstm" in models and cfg.lstm.enabled and torch_available():
         t0 = time.perf_counter()
@@ -315,6 +325,15 @@ def timeseries_seed(
         rows.append(_row(task_name, "esn", seed, n_neurons or cfg.esn.n_neurons, "nrmse", err, t0))
         if keep_predictions:
             preds["esn"] = p
+
+    if "no_reservoir" in models:
+        t0 = time.perf_counter()
+        enc = build_encoder(cfg, 1, fit_frames, electrodes_per_input=k)
+        direct = enc.intensities(task.u[:, None]).astype(np.float32)
+        err, p = fit_series_readout(task, direct)
+        rows.append(_row(task_name, "no_reservoir", seed, 0, "nrmse", err, t0))
+        if keep_predictions:
+            preds["no_reservoir"] = p
 
     if "lstm" in models and cfg.lstm.enabled and torch_available():
         t0 = time.perf_counter()
