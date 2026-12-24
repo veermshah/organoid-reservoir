@@ -17,6 +17,10 @@ neurons add.
 - On memory, the one thing a reservoir should bring, it holds about **0.6 steps** of past
   input. A standard echo state network of the same size holds **10**.
 
+[![A glass pipette sucks the jelly sphere of simulated cells out of its crown of electrodes](figures/film-preview.webp)](https://www.veermshah.com/projects/organoid-reservoir/#film)
+
+[Watch the film with sound](https://www.veermshah.com/projects/organoid-reservoir/#film) (0:45).
+
 **[Try it in your browser](https://organoid-reservoir.vercel.app)**: pick a voice, watch
 the cells react, then run all 370 test voices with and without them.
 
